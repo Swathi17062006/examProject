@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exam Preparation Portal</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 "Segoe UI",sans-serif;background:#eef2fb;color:#14213d}
+header{background:#14213d;color:#fff;padding:14px 5%;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+main{max-width:900px;margin:auto;padding:20px}
+.card{background:#fff;border:1px solid #cdd6ee;border-radius:10px;padding:16px;margin-bottom:14px}
+input,select,textarea{display:block;width:100%;padding:9px;margin-bottom:10px;border:1px solid #aab6d8;border-radius:6px;font:inherit}
+input[type=radio],input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+label{display:block}
+button{background:#2447c6;color:#fff;border:0;border-radius:6px;padding:8px 16px;margin:4px;font:inherit;cursor:pointer}
+button.del{background:#b3261e}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;background:#fff}
+td,th{padding:8px;border-bottom:1px solid #dde3f3;text-align:left}
+.good{border-left:6px solid #1b7f4b}
+.bad{border-left:6px solid #b3261e}
+#timer{position:sticky;top:0;background:#14213d;color:#fff;text-align:center;font-size:22px;padding:8px}
+.pre{white-space:pre-wrap}
+@media print{header,button{display:none}}
+</style>
+</head>
+<body>
+<header><b>Exam Preparation Portal</b><nav id="nav"></nav></header>
+<main id="app"></main>
+<script>
+const KEY = 'examPortal2';
+let me = null, clock = null, exam = null, D;
+
+// subject, topic, question, correct, wrong, wrong, wrong, practiceOnly
+const seed = [
+ ['C','C Basics','Which function prints output?','printf','scanf','gets','main'],
+ ['C','C Basics','Which operator gives the address of a variable?','&','*','->','%'],
+ ['C','C Basics','Array indexing starts at','0','1','-1','Any number'],
+ ['C','C Basics','Size of char in bytes is','1','2','4','8',1],
+ ['C++','C++ OOP','Binding data and functions together is called','Encapsulation','Inheritance','Compilation','Recursion'],
+ ['C++','C++ OOP','A constructor has the same name as the','Class','Object','File','Namespace'],
+ ['C++','C++ OOP','Which is the scope resolution operator?','::','->','.','&&'],
+ ['C++','C++ OOP','Which keyword enables runtime polymorphism?','virtual','static','const','inline',1],
+ ['Java','Java Basics','What runs Java bytecode?','JVM','JDK editor','BIOS','HTML'],
+ ['Java','Java Basics','Which keyword inherits a class?','extends','implements','inherits','super'],
+ ['Java','Java Basics','Which method starts a Java application?','main','start','run','init'],
+ ['Java','Java Basics','Which is not a primitive type?','String','int','char','boolean',1],
+ ['Python','Python Basics','Which keyword defines a function?','def','func','function','define'],
+ ['Python','Python Basics','Which type is immutable?','tuple','list','dict','set'],
+ ['Python','Python Basics','Which operator means power?','**','^','//','%%'],
+ ['Python','Python Basics','Which function returns the length of a list?','len','size','count','length',1],
+ ['DSA','Data Structures','A stack follows','LIFO','FIFO','Random order','Priority order'],
+ ['DSA','Data Structures','A queue follows','FIFO','LIFO','Random order','Sorted order'],
+ ['DSA','Data Structures','Time complexity of binary search is','O(log n)','O(n)','O(n²)','O(1)'],
+ ['DSA','Data Structures','Worst case of quick sort is','O(n²)','O(n)','O(log n)','O(n log n)',1],
+ ['DBMS','SQL','Which command reads data?','SELECT','INSERT','DROP','GRANT'],
+ ['DBMS','SQL','Which clause filters rows?','WHERE','ORDER BY','FROM','LIMIT'],
+ ['DBMS','SQL','Which command removes a table?','DROP','DELETE','REMOVE','CLEAR'],
+ ['DBMS','SQL','Which clause sorts results?','ORDER BY','GROUP BY','SORT','HAVING',1],
+ ['DBMS','Normalization','1NF requires values to be','Atomic','Encrypted','Sorted','Numeric'],
+ ['DBMS','Normalization','2NF removes which dependency?','Partial','Transitive','Join','Multivalued'],
+ ['DBMS','Normalization','3NF removes which dependency?','Transitive','Partial','Trivial','Join'],
+ ['DBMS','Normalization','Normalization mainly reduces','Redundancy','Security','Users','Speed',1],
+ ['Networks','OSI Model','How many layers are in OSI?','7','4','5','6'],
+ ['Networks','OSI Model','Routing happens at which layer?','Network','Physical','Session','Data Link'],
+ ['Networks','OSI Model','TCP works at which layer?','Transport','Network','Application','Physical'],
+ ['Networks','OSI Model','The lowest layer is','Physical','Application','Network','Transport',1]
+];
+const notes = {
+ 'C Basics':'C is a procedural language. printf prints, scanf reads, & gives an address and arrays start at index 0.',
+ 'C++ OOP':'C++ supports classes, objects, encapsulation, inheritance and polymorphism.',
+ 'Java Basics':'Java code compiles to bytecode that runs on the JVM. Execution starts at main.',
+ 'Python Basics':'Python uses indentation for blocks. def creates functions. Lists are mutable, tuples are not.',
+ 'Data Structures':'Stack is LIFO, queue is FIFO. Binary search needs sorted data and takes O(log n).',
+ 'SQL':'SELECT reads rows, INSERT adds, UPDATE changes and DELETE removes them. WHERE filters rows.',
+ 'Normalization':'Normalization reduces redundancy. 1NF: atomic values. 2NF: no partial dependency. 3NF: no transitive dependency.',
+ 'OSI Model':'Layers: Physical, Data Link, Network, Transport, Session, Presentation, Application.'
+};
+
+function fresh() {
+  const d = {users: [], res: [], mats: [], q: seed.map((s, i) =>
+    ({id: i + 1, sub: s[0], topic: s[1], q: s[2], o: s.slice(3, 7), p: s[7] || 0}))};
+  let id = 100;
+  for (const [t, text] of Object.entries(notes)) {
+    const sub = seed.find(s => s[1] === t)[0];
+    d.mats.push(
+      {id: id++, sub, topic: t, type: 'Notes', text},
+      {id: id++, sub, topic: t, type: 'Important questions', text: `1. Explain ${t} with examples.\n2. Why is ${t} important?`},
+      {id: id++, sub, topic: t, type: 'Sample question paper', text: `Practice sample, not an official paper.\n1. Write a note on ${t}. (5 marks)`});
+  }
+  return d;
+}
+try { D = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { D = fresh(); }
+const save = () => localStorage.setItem(KEY, JSON.stringify(D));
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const uniq = a => [...new Set(a)];
+const mix = a => [...a].sort(() => Math.random() - 0.5);
+const subjects = () => uniq([...D.q, ...D.mats].map(x => x.sub));
+const topics = s => uniq([...D.q, ...D.mats].filter(x => x.sub === s).map(x => x.topic));
+const table = (heads, rows) => rows.length
+  ? `<div class="scroll"><table><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</table></div>`
+  : '<p>Nothing here yet.</p>';
+
+function show(html) {
+  clearInterval(clock);
+  $('#app').innerHTML = html;
+  $('#nav').innerHTML = me ? '<button onclick="go()">Dashboard</button><button onclick="logout()">Log out</button>' : '';
+  scrollTo(0, 0);
+}
+const go = () => me.role === 'admin' ? admin() : home();
+const logout = () => { me = null; auth(); };
+
+async function hash(text) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function auth(reg = false) {
+  show(`<form class="card" id="f"><h2>${reg ? 'Register' : 'Log in'}</h2>
+  ${reg ? '<input name="name" placeholder="Name" required minlength="2">' : ''}
+  <input name="email" type="email" placeholder="Email" required>
+  <input name="pass" type="password" placeholder="Password" required minlength="6">
+  <button>${reg ? 'Register' : 'Log in'}</button>
+  <button type="button" onclick="auth(${!reg})">${reg ? 'Back to login' : 'New student'}</button></form>`);
+  $('#f').onsubmit = async e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.target));
+    const email = v.email.trim().toLowerCase(), pass = await hash(v.pass);
+    const user = D.users.find(u => u.email === email);
+    if (reg) {
+      if (user || email === 'admin@exam.com') return alert('That email is already registered.');
+      if (v.name.trim().length < 2) return alert('Enter your name.');
+      D.users.push({name: v.name.trim(), email, pass}); save();
+      alert('Account created. Log in now.'); return auth();
+    }
+    if (email === 'admin@exam.com' && v.pass === 'admin123') me = {name: 'Admin', role: 'admin'};
+    else if (user && user.pass === pass) me = user;
+    else return alert('Wrong email or password.');
+    go();
+  };
+}
+
+function weak(email) {
+  const s = {};
+  D.res.filter(r => r.email === email).forEach(r => r.items.forEach(i => {
+    s[i.topic] ??= [0, 0]; s[i.topic][0] += i.ok; s[i.topic][1]++;
+  }));
+  return Object.keys(s).filter(t => s[t][0] / s[t][1] < 0.6);
+}
+
+function home() {
+  const w = weak(me.email);
+  const mine = D.res.map((r, i) => ({r, i})).filter(x => x.r.email === me.email).reverse();
+  show(`<h1>Welcome, ${esc(me.name)}</h1><h2>Subjects</h2>
+  ${subjects().map((s, i) => `<button onclick="subject(${i})">${esc(s)}</button>`).join('')}
+  <h2>Weak topics</h2><p>${esc(w.join(', ')) || 'None yet.'}</p>
+  ${w.length ? '<button onclick="startTest(-1)">Start smart practice</button>' : ''}
+  <h2>Your results</h2>${table(['Date', 'Test', 'Score', ''], mine.map(({r, i}) =>
+    [esc(r.date), esc(r.test), r.per + '%', `<button onclick="result(${i})">View</button>`]))}`);
+}
+
+function subject(n) {
+  const s = subjects()[n];
+  show(`<h1>${esc(s)}</h1><button onclick="startTest(${n})">Start mock test</button><h2>Topics</h2>
+  ${topics(s).map((t, i) => `<button onclick="topic(${n},${i})">${esc(t)}</button>`).join('')}`);
+}
+
+function topic(n, i) {
+  const s = subjects()[n], t = topics(s)[i];
+  show(`<h1>${esc(t)}</h1><button onclick="subject(${n})">Back</button><button onclick="window.print()">Save as PDF</button>
+  ${D.mats.filter(m => m.sub === s && m.topic === t).map(m =>
+    `<div class="card"><h3>${esc(m.type)}</h3><div class="pre">${esc(m.text)}</div></div>`).join('') || '<p>No materials yet.</p>'}`);
+}
+
+function startTest(n) {
+  const smart = n < 0, w = weak(me.email), s = subjects()[n];
+  let list = mix(D.q.filter(q => smart ? w.includes(q.topic) : q.sub === s && !q.p));
+  if (smart) list.sort((a, b) => b.p - a.p);
+  list = list.slice(0, 10);
+  if (!list.length) return alert('No questions available.');
+  exam = {name: smart ? 'Smart practice' : s, list: list.map(q => ({...q, shown: mix(q.o)})), end: Date.now() + list.length * 60000};
+  show(`<div id="timer"></div><form id="f">${exam.list.map((q, i) =>
+    `<div class="card"><p><b>${i + 1}. ${esc(q.q)}</b></p>${q.shown.map((o, j) =>
+    `<label><input type="radio" name="q${i}" value="${j}">${esc(o)}</label>`).join('')}</div>`).join('')}
+  <button>Submit test</button></form>`);
+  $('#f').onsubmit = e => { e.preventDefault(); finish(); };
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((exam.end - Date.now()) / 1000));
+    $('#timer').textContent = `Time left ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (!left) finish();
+  };
+  clock = setInterval(tick, 500); tick();
+}
+
+function finish() {
+  clearInterval(clock);
+  const items = exam.list.map((q, i) => {
+    const c = document.querySelector(`input[name=q${i}]:checked`);
+    const your = c ? q.shown[c.value] : null;
+    return {q: q.q, topic: q.topic, your, right: q.o[0], ok: your === q.o[0] ? 1 : 0};
+  });
+  const correct = items.filter(i => i.ok).length;
+  D.res.push({email: me.email, date: new Date().toLocaleString(), test: exam.name, items, correct,
+    wrong: items.filter(i => i.your !== null && !i.ok).length,
+    per: Math.round(correct * 100 / items.length)});
+  save(); result(D.res.length - 1);
+}
+
+function result(n) {
+  const r = D.res[n], total = r.items.length;
+  show(`<h1>Result analysis</h1><div class="card">Total marks: <b>${r.correct}/${total}</b><br>Correct: ${r.correct}<br>Wrong: ${r.wrong}<br>Unanswered: ${total - r.correct - r.wrong}<br>Percentage: <b>${r.per}%</b><br>Weak topics: ${esc(weak(me.email).join(', ')) || 'None'}</div>
+  ${r.items.map(i => `<div class="card ${i.ok ? 'good' : 'bad'}"><b>${esc(i.q)}</b><br>Your answer: ${esc(i.your ?? 'Not answered')}<br>Correct answer: ${esc(i.right)}</div>`).join('')}`);
+}
+
+function admin(type = '', id = 0) {
+  const q = type === 'q' && D.q.find(x => x.id === id) || {o: []};
+  const m = type === 'mats' && D.mats.find(x => x.id === id) || {};
+  const field = (name, label, val) => `<input name="${name}" placeholder="${label}" value="${esc(val)}" required>`;
+  const actions = (k, x) => `<button onclick="admin('${k}',${x.id})">Edit</button><button class="del" onclick="delItem('${k}',${x.id})">Delete</button>`;
+  show(`<h1>Admin dashboard</h1><h2>Student performance</h2>${table(['Name', 'Email', 'Tests', 'Average', 'Weak topics'], D.users.map(u => {
+    const r = D.res.filter(x => x.email === u.email);
+    return [esc(u.name), esc(u.email), r.length, r.length ? Math.round(r.reduce((a, x) => a + x.per, 0) / r.length) + '%' : '-', esc(weak(u.email).join(', ')) || '-'];
+  }))}
+  <h2>${q.id ? 'Edit' : 'Add'} question</h2><form class="card" id="qf">
+  ${field('sub', 'Subject', q.sub)}${field('topic', 'Topic', q.topic)}${field('q', 'Question', q.q)}
+  ${field('o0', 'Correct answer', q.o[0])}${[1, 2, 3].map(i => field('o' + i, 'Wrong answer ' + i, q.o[i])).join('')}
+  <label><input type="checkbox" name="p" ${q.p ? 'checked' : ''}>Practice only</label><button>Save question</button></form>
+  <h2>${m.id ? 'Edit' : 'Add'} study material</h2><form class="card" id="mf">
+  ${field('sub', 'Subject', m.sub)}${field('topic', 'Topic', m.topic)}
+  <select name="type">${['Notes', 'Important questions', 'Sample question paper'].map(t => `<option ${t === m.type ? 'selected' : ''}>${t}</option>`).join('')}</select>
+  <textarea name="text" rows="5" placeholder="Content" required>${esc(m.text)}</textarea><button>Save material</button></form>
+  <h2>Questions</h2>${table(['Topic', 'Question', 'Actions'], D.q.map(x => [esc(x.topic), esc(x.q), actions('q', x)]))}
+  <h2>Materials</h2>${table(['Topic', 'Type', 'Actions'], D.mats.map(x => [esc(x.topic), esc(x.type), actions('mats', x)]))}`);
+
+  const handle = (form, key, old) => $(form).onsubmit = e => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(e.target));
+    for (const k in v) v[k] = v[k].trim();
+    if (Object.values(v).includes('')) return alert('Fill every field.');
+    if (key === 'q') {
+      v.o = [v.o0, v.o1, v.o2, v.o3];
+      if (uniq(v.o).length < 4) return alert('All four answers must be different.');
+      v.p = v.p ? 1 : 0;
+    }
+    v.id = old || Date.now();
+    const i = D[key].findIndex(x => x.id === v.id);
+    if (i < 0) D[key].push(v); else D[key][i] = v;
+    save(); alert('Saved.'); admin();
+  };
+  handle('#qf', 'q', q.id);
+  handle('#mf', 'mats', m.id);
+  if (id) $(type === 'q' ? '#qf' : '#mf').scrollIntoView();
+}
+
+function delItem(key, id) {
+  if (!confirm('Delete this item?')) return;
+  D[key] = D[key].filter(x => x.id !== id);
+  save(); admin();
+}
+
+auth();
+</script>
+</body>
+</html>
